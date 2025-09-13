@@ -85,7 +85,7 @@ class CookingApp:
     Streamlit料理計算アプリのUI制御クラス
     """
     def __init__(self):
-        st.set_page_config(page_title="料理計算アプリ", layout="responsive")
+        st.set_page_config(page_title="料理計算アプリ", layout="wide")
         self.run()
 
     def run(self):
@@ -98,19 +98,41 @@ class CookingApp:
 
     def salt_tab(self):
         st.header("塩分計算")
-        container = st.selectbox("容器を選択", ContainerManager.get_names(), index=3)
-        material_weight = st.number_input("材料の重量 (g)", min_value=0.0, value=0.0, step=1.0, format="%0.1f", placeholder="例: 500")
+
+        # 容器はデフォルトで「なし」を選択
+        names = ContainerManager.get_names()
+        none_index = names.index("なし") if "なし" in names else 0
+        container = st.selectbox("容器を選択", names, index=none_index)
+
+        material_weight = st.number_input(
+            "材料の重量 (g)",
+            min_value=0.0,
+            value=0.0,
+            step=1.0,
+            format="%0.1f",
+            placeholder="例: 500"
+        )
+
         container_weight = ContainerManager.get_weight(container)
-        calc_weight = material_weight - container_weight
-        if calc_weight < 0:
-            st.error("材料重量が容器重量より小さいです。正しい値を入力してください。")
-            return
+
+        # ボタン押下後にのみバリデーション＋計算を実行
         if st.button("計算する", key="salt_calc"):
             try:
+                if material_weight <= 0:
+                    st.warning("材料重量を入力してください。")
+                    return
+
+                calc_weight = material_weight - container_weight
+                if calc_weight < 0:
+                    st.error("材料重量が容器重量より小さいです。正しい値を入力してください。")
+                    return
+
                 salt = SaltCalculator.calculate_salt(calc_weight)
                 st.success(f"必要な塩分量: {salt} g")
+                st.caption(f"計算に使用した正味重量: {calc_weight:.1f} g（材料 {material_weight:.1f} g - 容器 {container_weight} g）")
             except Exception as e:
                 st.error(str(e))
+
         st.caption("※容器重量は自動で差し引かれます")
 
     def stew_tab(self):
