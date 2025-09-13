@@ -123,7 +123,8 @@ class CookingApp:
                     return
 
                 salt = SaltCalculator.calculate_salt(calc_weight)
-                st.success(f"必要な塩分量: {salt} g")
+                st.success("計算結果")
+                st.metric("必要な塩分量", f"{salt} g")
                 st.caption(f"計算に使用した正味重量: {calc_weight:.1f} g（材料 {material_weight:.1f} g - 容器 {container_weight} g）")
             except Exception as e:
                 st.error(str(e))
