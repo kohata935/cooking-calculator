@@ -1,0 +1,128 @@
+# app.py
+"""
+Streamlit料理計算アプリ
+仕様: streamlit_cooking_app_prompt.md参照
+"""
+import streamlit as st
+from typing import Dict, Optional
+
+# 容器管理クラス
+class ContainerManager:
+    """
+    容器の種類と重量を管理するクラス
+    """
+    containers: Dict[str, int] = {
+        "ざる": 200,
+        "アルミ鍋": 500,
+        "アルミボウル": 150,
+        "なし": 0
+    }
+
+    @classmethod
+    def get_weight(cls, name: str) -> int:
+        """
+        容器名から重量を取得
+        """
+        return cls.containers.get(name, 0)
+
+    @classmethod
+    def get_names(cls) -> list:
+        """
+        容器名一覧を取得
+        """
+        return list(cls.containers.keys())
+
+# 塩分計算クラス
+class SaltCalculator:
+    """
+    材料重量から塩分量を計算するクラス
+    """
+    SALT_RATIO: float = 0.008  # 0.8%
+
+    @staticmethod
+    def calculate_salt(material_weight: float) -> float:
+        """
+        材料重量から塩分量を計算
+        """
+        if material_weight <= 0:
+            raise ValueError("材料重量は正の値を入力してください。")
+        return round(material_weight * SaltCalculator.SALT_RATIO, 1)
+
+# クリームシチュー計算クラス
+class CreamStewCalculator:
+    """
+    具材重量からクリームシチュー材料を計算するクラス
+    """
+    FLOUR_RATIO: float = 0.03   # 小麦粉 3%
+    WATER_RATIO: float = 0.20   # 水 20%
+    MILK_RATIO: float = 0.20    # 牛乳 20%
+    SALT_RATIO: float = 0.006   # 塩 0.6%
+
+    @staticmethod
+    def calculate(material_weight: float) -> Dict[str, float]:
+        """
+        具材重量から各材料の重量を計算
+        """
+        if material_weight <= 0:
+            raise ValueError("具材重量は正の値を入力してください。")
+        flour = round(material_weight * CreamStewCalculator.FLOUR_RATIO, 1)
+        water = round(material_weight * CreamStewCalculator.WATER_RATIO, 1)
+        milk = round(material_weight * CreamStewCalculator.MILK_RATIO, 1)
+        total = material_weight + flour + water + milk
+        salt = round(total * CreamStewCalculator.SALT_RATIO, 1)
+        return {
+            "小麦粉": flour,
+            "水": water,
+            "牛乳": milk,
+            "塩": salt
+        }
+
+# Streamlitアプリメインクラス
+class CookingApp:
+    """
+    Streamlit料理計算アプリのUI制御クラス
+    """
+    def __init__(self):
+        st.set_page_config(page_title="料理計算アプリ", layout="responsive")
+        self.run()
+
+    def run(self):
+        st.title("料理計算アプリ")
+        tabs = st.tabs(["塩分計算", "クリームシチュー計算"])
+        with tabs[0]:
+            self.salt_tab()
+        with tabs[1]:
+            self.stew_tab()
+
+    def salt_tab(self):
+        st.header("塩分計算")
+        container = st.selectbox("容器を選択", ContainerManager.get_names(), index=3)
+        material_weight = st.number_input("材料の重量 (g)", min_value=0.0, value=0.0, step=1.0, format="%0.1f", placeholder="例: 500")
+        container_weight = ContainerManager.get_weight(container)
+        calc_weight = material_weight - container_weight
+        if calc_weight < 0:
+            st.error("材料重量が容器重量より小さいです。正しい値を入力してください。")
+            return
+        if st.button("計算する", key="salt_calc"):
+            try:
+                salt = SaltCalculator.calculate_salt(calc_weight)
+                st.success(f"必要な塩分量: {salt} g")
+            except Exception as e:
+                st.error(str(e))
+        st.caption("※容器重量は自動で差し引かれます")
+
+    def stew_tab(self):
+        st.header("クリームシチュー計算")
+        material_weight = st.number_input("具材の重量 (g)", min_value=0.0, value=0.0, step=1.0, format="%0.1f", placeholder="例: 400")
+        if st.button("計算する", key="stew_calc"):
+            try:
+                result = CreamStewCalculator.calculate(material_weight)
+                st.success("材料ごとの必要量:")
+                for k, v in result.items():
+                    st.write(f"{k}: {v} g")
+            except Exception as e:
+                st.error(str(e))
+        st.caption("※各材料の重量は自動計算されます")
+
+if __name__ == "__main__":
+    CookingApp()
