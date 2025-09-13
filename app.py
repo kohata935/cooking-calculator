@@ -3,8 +3,8 @@
 Streamlit料理計算アプリ
 仕様: streamlit_cooking_app_prompt.md参照
 """
+from typing import Dict
 import streamlit as st
-from typing import Dict, Optional
 
 # 容器管理クラス
 class ContainerManager:
@@ -47,7 +47,7 @@ class SaltCalculator:
         材料重量から塩分量を計算
         """
         if material_weight <= 0:
-            raise ValueError("材料重量は正の値を入力してください。")
+            raise ValueError("材料重量は正の数で入力してください。")
         return round(material_weight * SaltCalculator.SALT_RATIO, 1)
 
 # クリームシチュー計算クラス
@@ -66,18 +66,13 @@ class CreamStewCalculator:
         具材重量から各材料の重量を計算
         """
         if material_weight <= 0:
-            raise ValueError("具材重量は正の値を入力してください。")
+            raise ValueError("具材重量は正の数で入力してください。")
         flour = round(material_weight * CreamStewCalculator.FLOUR_RATIO, 1)
         water = round(material_weight * CreamStewCalculator.WATER_RATIO, 1)
         milk = round(material_weight * CreamStewCalculator.MILK_RATIO, 1)
         total = material_weight + flour + water + milk
         salt = round(total * CreamStewCalculator.SALT_RATIO, 1)
-        return {
-            "小麦粉": flour,
-            "水": water,
-            "牛乳": milk,
-            "塩": salt
-        }
+        return {"flour": flour, "water": water, "milk": milk, "salt": salt}
 
 # Streamlitアプリメインクラス
 class CookingApp:
@@ -90,10 +85,10 @@ class CookingApp:
 
     def run(self):
         st.title("料理計算アプリ")
-        tabs = st.tabs(["塩分計算", "クリームシチュー計算"])
-        with tabs[0]:
+        tab_salt, tab_stew = st.tabs(["塩分計算", "クリームシチュー計算"])
+        with tab_salt:
             self.salt_tab()
-        with tabs[1]:
+        with tab_stew:
             self.stew_tab()
 
     def salt_tab(self):
@@ -123,7 +118,7 @@ class CookingApp:
                     return
 
                 calc_weight = material_weight - container_weight
-                if calc_weight < 0:
+                if calc_weight <= 0:
                     st.error("材料重量が容器重量より小さいです。正しい値を入力してください。")
                     return
 
@@ -137,16 +132,50 @@ class CookingApp:
 
     def stew_tab(self):
         st.header("クリームシチュー計算")
-        material_weight = st.number_input("具材の重量 (g)", min_value=0.0, value=0.0, step=1.0, format="%0.1f", placeholder="例: 400")
+
+        # 容器はデフォルトで「なし」を選択
+        names = ContainerManager.get_names()
+        none_index = names.index("なし") if "なし" in names else 0
+        container = st.selectbox("容器を選択", names, index=none_index, key="stew_container")
+
+        material_weight = st.number_input(
+            "具材の重量 (g)",
+            min_value=0.0,
+            value=0.0,
+            step=1.0,
+            format="%0.1f",
+            placeholder="例: 400"
+        )
+
+        container_weight = ContainerManager.get_weight(container)
+
         if st.button("計算する", key="stew_calc"):
             try:
-                result = CreamStewCalculator.calculate(material_weight)
-                st.success("材料ごとの必要量:")
-                for k, v in result.items():
-                    st.write(f"{k}: {v} g")
+                if material_weight <= 0:
+                    st.warning("具材重量を入力してください。")
+                    return
+
+                calc_weight = material_weight - container_weight
+                if calc_weight <= 0:
+                    st.error("具材重量が容器重量より小さいです。正しい値を入力してください。")
+                    return
+
+                result = CreamStewCalculator.calculate(calc_weight)
+
+                st.success("計算結果")
+                c1, c2 = st.columns(2)
+                with c1:
+                    st.metric("小麦粉", f"{result['flour']} g")
+                    st.metric("牛乳", f"{result['milk']} g")
+                with c2:
+                    st.metric("水", f"{result['water']} g")
+                    st.metric("塩", f"{result['salt']} g")
+
+                st.caption(f"計算に使用した正味重量: {calc_weight:.1f} g（具材 {material_weight:.1f} g - 容器 {container_weight} g）")
             except Exception as e:
                 st.error(str(e))
-        st.caption("※各材料の重量は自動計算されます")
+
+        st.caption("※容器重量は自動で差し引かれます")
 
 if __name__ == "__main__":
     CookingApp()
